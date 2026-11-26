@@ -4,12 +4,17 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/utils"
 
 	"github.com/skyapps-id/tj-test/internal/pkg/logger"
 )
 
 func AccessLog(c *fiber.Ctx) error {
 	start := time.Now()
+	// Copy before Next: handlers may rewrite the path (the swagger handler
+	// does) and Fiber reuses the request buffer.
+	method := utils.CopyString(c.Method())
+	path := utils.CopyString(c.Path())
 
 	err := c.Next()
 
@@ -21,8 +26,8 @@ func AccessLog(c *fiber.Ctx) error {
 	}
 
 	logger.InfoCtx(c.UserContext(), "request",
-		"method", c.Method(),
-		"path", c.Path(),
+		"method", method,
+		"path", path,
 		"status", status,
 		"duration_ms", time.Since(start).Milliseconds(),
 	)

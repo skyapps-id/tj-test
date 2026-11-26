@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -14,17 +15,50 @@ type Config struct {
 	ServerPort      string
 	LogLevel        string
 	ShutdownTimeout time.Duration
+	EnableSwagger   bool
+
+	DB struct {
+		Host     string
+		Port     string
+		User     string
+		Password string `log:"sensitive"`
+		Name     string
+		LogLevel string
+	}
+
+	Geofence struct {
+		// CacheRefresh reloads every geofence from the database, catching
+		// changes made outside the API (RFC §4.6).
+		CacheRefresh time.Duration
+	}
 }
 
 func Load() *Config {
 	_ = godotenv.Load()
 
-	return &Config{
+	cfg := &Config{
 		AppName:         getEnv("APP_NAME", "fleet-management"),
 		ServerPort:      getEnv("SERVER_PORT", "8080"),
 		LogLevel:        getEnv("LOG_LEVEL", "info"),
 		ShutdownTimeout: getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		EnableSwagger:   getEnv("ENABLE_SWAGGER", "true") == "true",
 	}
+
+	cfg.DB.Host = getEnv("DB_HOST", "localhost")
+	cfg.DB.Port = getEnv("DB_PORT", "5432")
+	cfg.DB.User = getEnv("DB_USER", "postgres")
+	cfg.DB.Password = getEnv("DB_PASSWORD", "postgres")
+	cfg.DB.Name = getEnv("DB_NAME", "fleet")
+	cfg.DB.LogLevel = getEnv("DB_LOG_LEVEL", "warn")
+
+	cfg.Geofence.CacheRefresh = getEnvDuration("GEOFENCE_CACHE_REFRESH", 5*time.Minute)
+
+	return cfg
+}
+
+func (c *Config) DSN() string {
+	return fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+		c.DB.Host, c.DB.Port, c.DB.User, c.DB.Password, c.DB.Name)
 }
 
 func getEnv(key, fallback string) string {

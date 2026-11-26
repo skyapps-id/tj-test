@@ -1,8 +1,10 @@
 APP_NAME := server
 BUILD_DIR := bin
 MAIN := ./cmd/rest/
+MIGRATE_MAIN := ./cmd/migrate/
+SWAG_FLAGS := -g internal/router/fiber.go -o docs --parseInternal
 
-.PHONY: build run dev clean tidy test lint
+.PHONY: build run dev clean tidy test lint migrate-up migrate-down swag
 
 build:
 	go build -o $(BUILD_DIR)/$(APP_NAME) $(MAIN)
@@ -24,3 +26,13 @@ test:
 
 lint:
 	golangci-lint run ./...
+
+migrate-up:
+	go run $(MIGRATE_MAIN) up
+
+migrate-down:
+	go run $(MIGRATE_MAIN) down
+
+# Regenerates docs/ (swagger.json is what Postman imports).
+swag:
+	swag init $(SWAG_FLAGS)

@@ -3,15 +3,25 @@ package router
 import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/swagger"
+
+	_ "github.com/skyapps-id/tj-test/docs"
 
 	"github.com/skyapps-id/tj-test/internal/config"
+	"github.com/skyapps-id/tj-test/internal/container"
+	handlergeofence "github.com/skyapps-id/tj-test/internal/handler/geofence"
 	handlerhealth "github.com/skyapps-id/tj-test/internal/handler/health"
 	"github.com/skyapps-id/tj-test/internal/middleware"
 	"github.com/skyapps-id/tj-test/internal/pkg/apperror"
 )
 
-func NewWithFiber(cfg *config.Config) *fiber.App {
+// @title Fleet Management API
+// @version 1.0
+// @description Vehicle locations, travel history and geofences for the Transjakarta fleet.
+// @BasePath /
+func NewWithFiber(cfg *config.Config, ctn *container.Container) *fiber.App {
 	healthH := handlerhealth.NewHealthHandler()
+	geofenceH := handlergeofence.NewGeofenceHandler(ctn.GeofenceUsecase)
 
 	app := fiber.New(fiber.Config{
 		AppName:               cfg.AppName,
@@ -24,6 +34,18 @@ func NewWithFiber(cfg *config.Config) *fiber.App {
 	app.Use(middleware.AccessLog)
 
 	app.Get("/health", healthH.Check)
+
+	if cfg.EnableSwagger {
+		// UI at /swagger/index.html; import /swagger/doc.json into Postman.
+		app.Get("/swagger/*", swagger.HandlerDefault)
+	}
+
+	geofences := app.Group("/geofences")
+	geofences.Post("/", geofenceH.Create)
+	geofences.Get("/", geofenceH.List)
+	geofences.Get("/:id", geofenceH.Get)
+	geofences.Put("/:id", geofenceH.Update)
+	geofences.Delete("/:id", geofenceH.Delete)
 
 	app.Use(func(c *fiber.Ctx) error {
 		return apperror.New(apperror.NotFound, "route not found")

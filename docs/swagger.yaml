@@ -1,0 +1,222 @@
+basePath: /
+definitions:
+  model.GeofenceRequest:
+    properties:
+      latitude:
+        example: -6.1875
+        maximum: 90
+        minimum: -90
+        type: number
+      longitude:
+        example: 106.8234
+        maximum: 180
+        minimum: -180
+        type: number
+      name:
+        example: Halte Sarinah
+        maxLength: 100
+        minLength: 1
+        type: string
+      radius_meters:
+        description: RadiusMeters defaults to 50 when omitted.
+        example: 50
+        maximum: 10000
+        type: number
+    required:
+    - latitude
+    - longitude
+    - name
+    type: object
+  model.GeofenceResponse:
+    properties:
+      created_at:
+        example: "2026-11-26T08:00:00Z"
+        type: string
+      id:
+        example: 2
+        type: integer
+      latitude:
+        example: -6.1875
+        type: number
+      longitude:
+        example: 106.8234
+        type: number
+      name:
+        example: Halte Sarinah
+        type: string
+      radius_meters:
+        example: 50
+        type: number
+      updated_at:
+        example: "2026-11-26T08:00:00Z"
+        type: string
+    type: object
+  response.ErrorBody:
+    properties:
+      code:
+        type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
+      message:
+        type: string
+    type: object
+  response.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/response.ErrorBody'
+    type: object
+  response.SuccessResponse:
+    properties:
+      data: {}
+    type: object
+info:
+  contact: {}
+  description: Vehicle locations, travel history and geofences for the Transjakarta
+    fleet.
+  title: Fleet Management API
+  version: "1.0"
+paths:
+  /geofences:
+    get:
+      description: Served from the in-memory cache, ordered by id.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.SuccessResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.GeofenceResponse'
+                  type: array
+              type: object
+      summary: List geofences
+      tags:
+      - Geofences
+    post:
+      consumes:
+      - application/json
+      description: Takes effect immediately for geofence checks, without a restart.
+      parameters:
+      - description: Geofence
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.GeofenceRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.SuccessResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.GeofenceResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Create geofence
+      tags:
+      - Geofences
+  /geofences/{id}:
+    delete:
+      parameters:
+      - description: Geofence ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Delete geofence
+      tags:
+      - Geofences
+    get:
+      parameters:
+      - description: Geofence ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.SuccessResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.GeofenceResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Get geofence
+      tags:
+      - Geofences
+    put:
+      consumes:
+      - application/json
+      description: Replaces every field; radius_meters falls back to 50 when omitted.
+      parameters:
+      - description: Geofence ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Geofence
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.GeofenceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.SuccessResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.GeofenceResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Update geofence
+      tags:
+      - Geofences
+swagger: "2.0"
