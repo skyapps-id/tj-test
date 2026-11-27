@@ -34,7 +34,7 @@ type Config struct {
 		LocationTopic string
 	}
 
-	// BusEmulator configures cmd/bus-emulator.
+	// BusEmulator configures cmd/bus_emulator.
 	BusEmulator struct {
 		VehicleIDs []string
 		Interval   time.Duration

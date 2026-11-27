@@ -1,4 +1,4 @@
-// Command bus-emulator publishes mock GPS locations to MQTT, one message per
+// Command bus_emulator publishes mock GPS locations to MQTT, one message per
 // vehicle every PUBLISH_INTERVAL (default 2s), on
 // /fleet/vehicle/{vehicle_id}/location.
 //

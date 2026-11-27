@@ -2,7 +2,7 @@ APP_NAME := server
 BUILD_DIR := bin
 MAIN := ./cmd/rest/
 MIGRATE_MAIN := ./cmd/migrate/
-EMULATOR_MAIN := ./cmd/bus-emulator/
+EMULATOR_MAIN := ./cmd/bus_emulator/
 SWAG_FLAGS := -g internal/router/fiber.go -o docs --parseInternal
 
 .PHONY: build run dev clean tidy test lint migrate-up migrate-down swag emulator
