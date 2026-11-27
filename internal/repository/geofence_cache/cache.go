@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/skyapps-id/tj-test/internal/entity"
+	"github.com/skyapps-id/tj-test/internal/pkg/geo"
 	"github.com/skyapps-id/tj-test/internal/pkg/logger"
 	"github.com/skyapps-id/tj-test/internal/ports/repository"
 )
@@ -27,6 +28,8 @@ type Cache struct {
 	// all is rebuilt on every change and never mutated after, so readers can
 	// range over it without holding the lock.
 	all []entity.Geofence
+	// grid is the spatial index for FindContaining, rebuilt with all.
+	grid grid
 	// version counts writes; a reload that overlaps a write is dropped so it
 	// cannot bring back a row the write just changed.
 	version uint64
@@ -124,6 +127,39 @@ func (c *Cache) FindAll(_ context.Context) ([]entity.Geofence, error) {
 	return out, nil
 }
 
+// FindContaining answers from memory: it reads the grid cell of the point,
+// then keeps the candidates within their radius by haversine distance.
+func (c *Cache) FindContaining(_ context.Context, latitude, longitude float64) ([]entity.Geofence, error) {
+	c.mu.RLock()
+	candidates := c.grid[cellOf(latitude, longitude)]
+	c.mu.RUnlock()
+
+	point := geo.Point{Latitude: latitude, Longitude: longitude}
+	type hit struct {
+		g        entity.Geofence
+		distance float64
+	}
+	hits := make([]hit, 0, len(candidates))
+	for _, g := range candidates {
+		d := geo.DistanceMeters(point, geo.Point{Latitude: g.Latitude, Longitude: g.Longitude})
+		if d <= g.RadiusMeters {
+			hits = append(hits, hit{g, d})
+		}
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].distance != hits[j].distance {
+			return hits[i].distance < hits[j].distance
+		}
+		return hits[i].g.ID < hits[j].g.ID
+	})
+
+	out := make([]entity.Geofence, len(hits))
+	for i, h := range hits {
+		out[i] = h.g
+	}
+	return out, nil
+}
+
 func (c *Cache) Update(ctx context.Context, geofence *entity.Geofence) error {
 	if err := c.next.Update(ctx, geofence); err != nil {
 		return err
@@ -159,4 +195,7 @@ func (c *Cache) rebuildLocked() {
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 	c.all = all
+	// Writes are rare next to lookups (one per MQTT message), so rebuilding
+	// the whole index on each write is cheaper than keeping it in sync.
+	c.grid = buildGrid(all)
 }

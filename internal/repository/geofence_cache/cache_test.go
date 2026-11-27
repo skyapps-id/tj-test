@@ -76,6 +76,10 @@ func (r *fakeRepo) FindAll(_ context.Context) ([]entity.Geofence, error) {
 	return out, nil
 }
 
+func (r *fakeRepo) FindContaining(context.Context, float64, float64) ([]entity.Geofence, error) {
+	panic("the cache must answer FindContaining from memory")
+}
+
 func (r *fakeRepo) Update(_ context.Context, g *entity.Geofence) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

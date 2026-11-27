@@ -14,6 +14,9 @@ type GeofenceRepository interface {
 	FindByID(ctx context.Context, id int64) (*entity.Geofence, error)
 	// FindAll returns every geofence ordered by id.
 	FindAll(ctx context.Context) ([]entity.Geofence, error)
+	// FindContaining returns the geofences whose circle contains the point
+	// (haversine distance <= radius_meters), nearest center first.
+	FindContaining(ctx context.Context, latitude, longitude float64) ([]entity.Geofence, error)
 	Update(ctx context.Context, geofence *entity.Geofence) error
 	Delete(ctx context.Context, id int64) error
 }
