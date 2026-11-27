@@ -11,6 +11,7 @@ import (
 	"github.com/skyapps-id/tj-test/internal/container"
 	handlergeofence "github.com/skyapps-id/tj-test/internal/handler/geofence"
 	handlerhealth "github.com/skyapps-id/tj-test/internal/handler/health"
+	handlervehicle "github.com/skyapps-id/tj-test/internal/handler/vehicle"
 	"github.com/skyapps-id/tj-test/internal/middleware"
 	"github.com/skyapps-id/tj-test/internal/pkg/apperror"
 )
@@ -22,6 +23,7 @@ import (
 func NewWithFiber(cfg *config.Config, ctn *container.Container) *fiber.App {
 	healthH := handlerhealth.NewHealthHandler()
 	geofenceH := handlergeofence.NewGeofenceHandler(ctn.GeofenceUsecase)
+	vehicleH := handlervehicle.NewVehicleHandler(ctn.VehicleLocationUsecase)
 
 	app := fiber.New(fiber.Config{
 		AppName:               cfg.AppName,
@@ -39,6 +41,10 @@ func NewWithFiber(cfg *config.Config, ctn *container.Container) *fiber.App {
 		// UI at /swagger/index.html; import /swagger/doc.json into Postman.
 		app.Get("/swagger/*", swagger.HandlerDefault)
 	}
+
+	vehicles := app.Group("/vehicles")
+	vehicles.Get("/:vehicle_id/location", vehicleH.GetLocation)
+	vehicles.Get("/:vehicle_id/history", vehicleH.GetHistory)
 
 	geofences := app.Group("/geofences")
 	geofences.Post("/", geofenceH.Create)

@@ -12,11 +12,14 @@ import (
 	portsusecase "github.com/skyapps-id/tj-test/internal/ports/usecase"
 	"github.com/skyapps-id/tj-test/internal/repository/geofence"
 	"github.com/skyapps-id/tj-test/internal/repository/geofencecache"
+	"github.com/skyapps-id/tj-test/internal/repository/vehiclelocation"
 	usecasegeofence "github.com/skyapps-id/tj-test/internal/usecase/geofence"
+	usecasevehiclelocation "github.com/skyapps-id/tj-test/internal/usecase/vehiclelocation"
 )
 
 type Container struct {
-	GeofenceUsecase portsusecase.GeofenceUsecase
+	GeofenceUsecase        portsusecase.GeofenceUsecase
+	VehicleLocationUsecase portsusecase.VehicleLocationUsecase
 	// GeofenceCache is exposed so the server can run its periodic reload.
 	GeofenceCache *geofencecache.Cache
 	DB            *gorm.DB
@@ -36,9 +39,10 @@ func New(ctx context.Context, cfg *config.Config) (*Container, error) {
 	logger.Info("geofence cache loaded", "count", geofenceCache.Len())
 
 	return &Container{
-		GeofenceUsecase: usecasegeofence.NewUsecase(geofenceCache),
-		GeofenceCache:   geofenceCache,
-		DB:              db,
+		GeofenceUsecase:        usecasegeofence.NewUsecase(geofenceCache),
+		VehicleLocationUsecase: usecasevehiclelocation.NewUsecase(vehiclelocation.NewRepository(db)),
+		GeofenceCache:          geofenceCache,
+		DB:                     db,
 	}, nil
 }
 

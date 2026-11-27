@@ -239,6 +239,103 @@
                     }
                 }
             }
+        },
+        "/vehicles/{vehicle_id}/history": {
+            "get": {
+                "description": "Locations with start \u003c= timestamp \u003c= end, oldest first. An empty array when none match.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Vehicles"
+                ],
+                "summary": "Get vehicle location history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "example": "B1234XYZ",
+                        "description": "Vehicle ID",
+                        "name": "vehicle_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "example": 1715000000,
+                        "description": "Start, Unix seconds (inclusive)",
+                        "name": "start",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "example": 1715009999,
+                        "description": "End, Unix seconds (inclusive)",
+                        "name": "end",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/model.VehicleLocationResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/vehicles/{vehicle_id}/location": {
+            "get": {
+                "description": "The most recent location by reported timestamp. Returned without the data envelope, as in the spec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Vehicles"
+                ],
+                "summary": "Get latest vehicle location",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "example": "B1234XYZ",
+                        "description": "Vehicle ID",
+                        "name": "vehicle_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/model.VehicleLocationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -306,6 +403,27 @@
                 "updated_at": {
                     "type": "string",
                     "example": "2026-11-26T08:00:00Z"
+                }
+            }
+        },
+        "model.VehicleLocationResponse": {
+            "type": "object",
+            "properties": {
+                "latitude": {
+                    "type": "number",
+                    "example": -6.2088
+                },
+                "longitude": {
+                    "type": "number",
+                    "example": 106.8456
+                },
+                "timestamp": {
+                    "type": "integer",
+                    "example": 1715003456
+                },
+                "vehicle_id": {
+                    "type": "string",
+                    "example": "B1234XYZ"
                 }
             }
         },

@@ -51,6 +51,21 @@ definitions:
         example: "2026-11-26T08:00:00Z"
         type: string
     type: object
+  model.VehicleLocationResponse:
+    properties:
+      latitude:
+        example: -6.2088
+        type: number
+      longitude:
+        example: 106.8456
+        type: number
+      timestamp:
+        example: 1715003456
+        type: integer
+      vehicle_id:
+        example: B1234XYZ
+        type: string
+    type: object
   response.ErrorBody:
     properties:
       code:
@@ -219,4 +234,72 @@ paths:
       summary: Update geofence
       tags:
       - Geofences
+  /vehicles/{vehicle_id}/history:
+    get:
+      description: Locations with start <= timestamp <= end, oldest first. An empty
+        array when none match.
+      parameters:
+      - description: Vehicle ID
+        example: B1234XYZ
+        in: path
+        name: vehicle_id
+        required: true
+        type: string
+      - description: Start, Unix seconds (inclusive)
+        example: 1715000000
+        in: query
+        name: start
+        required: true
+        type: integer
+      - description: End, Unix seconds (inclusive)
+        example: 1715009999
+        in: query
+        name: end
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.VehicleLocationResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Get vehicle location history
+      tags:
+      - Vehicles
+  /vehicles/{vehicle_id}/location:
+    get:
+      description: The most recent location by reported timestamp. Returned without
+        the data envelope, as in the spec.
+      parameters:
+      - description: Vehicle ID
+        example: B1234XYZ
+        in: path
+        name: vehicle_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.VehicleLocationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Get latest vehicle location
+      tags:
+      - Vehicles
 swagger: "2.0"
