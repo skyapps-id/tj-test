@@ -26,6 +26,22 @@ type Config struct {
 		LogLevel string
 	}
 
+	MQTT struct {
+		// Broker is a URL such as tcp://localhost:1883.
+		Broker   string
+		ClientID string
+		// LocationTopic is the subscription; + matches one vehicle_id.
+		LocationTopic string
+	}
+
+	// BusEmulator configures cmd/bus-emulator.
+	BusEmulator struct {
+		VehicleIDs []string
+		Interval   time.Duration
+		// StepMeters is how far a bus moves per message.
+		StepMeters float64
+	}
+
 	Geofence struct {
 		// CacheRefresh reloads every geofence from the database, catching
 		// changes made outside the API (RFC §4.6).
@@ -50,6 +66,14 @@ func Load() *Config {
 	cfg.DB.Password = getEnv("DB_PASSWORD", "postgres")
 	cfg.DB.Name = getEnv("DB_NAME", "fleet")
 	cfg.DB.LogLevel = getEnv("DB_LOG_LEVEL", "warn")
+
+	cfg.MQTT.Broker = getEnv("MQTT_BROKER", "tcp://localhost:1883")
+	cfg.MQTT.ClientID = getEnv("MQTT_CLIENT_ID", "fleet-server")
+	cfg.MQTT.LocationTopic = getEnv("MQTT_LOCATION_TOPIC", "/fleet/vehicle/+/location")
+
+	cfg.BusEmulator.VehicleIDs = getEnvSlice("VEHICLE_IDS", []string{"B1234XYZ"})
+	cfg.BusEmulator.Interval = getEnvDuration("PUBLISH_INTERVAL", 2*time.Second)
+	cfg.BusEmulator.StepMeters = getEnvFloat("STEP_METERS", 30)
 
 	cfg.Geofence.CacheRefresh = getEnvDuration("GEOFENCE_CACHE_REFRESH", 5*time.Minute)
 

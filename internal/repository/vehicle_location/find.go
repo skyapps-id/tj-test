@@ -1,4 +1,4 @@
-package vehiclelocation
+package vehicle_location
 
 import (
 	"context"
