@@ -23,12 +23,13 @@ import (
 // publishTimeout bounds waiting for the broker to accept one message.
 const publishTimeout = 5 * time.Second
 
-// route runs about 600 m on either side of the seed geofence point
-// (-6.2088, 106.8456) and passes straight through it.
+// route runs about 200 m on either side of the seed geofence point
+// (-6.2088, 106.8456) and passes straight through it, so a bus starting at
+// the end reaches the geofence within about 15 seconds.
 var route = []geo.Point{
-	{Latitude: -6.2040, Longitude: 106.8424},
+	{Latitude: -6.2073, Longitude: 106.8446},
 	{Latitude: -6.2088, Longitude: 106.8456},
-	{Latitude: -6.2136, Longitude: 106.8488},
+	{Latitude: -6.2103, Longitude: 106.8466},
 }
 
 type locationMessage struct {
