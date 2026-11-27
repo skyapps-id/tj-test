@@ -11,7 +11,7 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/logger"
 	portsusecase "github.com/skyapps-id/tj-test/internal/ports/usecase"
 	"github.com/skyapps-id/tj-test/internal/repository/geofence"
-	"github.com/skyapps-id/tj-test/internal/repository/geofencecache"
+	"github.com/skyapps-id/tj-test/internal/repository/geofence_cache"
 	"github.com/skyapps-id/tj-test/internal/repository/vehicle_location"
 	usecasegeofence "github.com/skyapps-id/tj-test/internal/usecase/geofence"
 	usecasevehicle_location "github.com/skyapps-id/tj-test/internal/usecase/vehicle_location"
@@ -21,7 +21,7 @@ type Container struct {
 	GeofenceUsecase        portsusecase.GeofenceUsecase
 	VehicleLocationUsecase portsusecase.VehicleLocationUsecase
 	// GeofenceCache is exposed so the server can run its periodic reload.
-	GeofenceCache *geofencecache.Cache
+	GeofenceCache *geofence_cache.Cache
 	DB            *gorm.DB
 }
 
@@ -31,7 +31,7 @@ func New(ctx context.Context, cfg *config.Config) (*Container, error) {
 		return nil, err
 	}
 
-	geofenceCache := geofencecache.New(geofence.NewRepository(db))
+	geofenceCache := geofence_cache.New(geofence.NewRepository(db))
 	// Without its geofences the service would miss every event: fail fast.
 	if err := geofenceCache.Load(ctx); err != nil {
 		return nil, fmt.Errorf("failed to load geofence cache: %w", err)

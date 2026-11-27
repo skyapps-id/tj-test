@@ -1,4 +1,4 @@
-package geofencecache
+package geofence_cache
 
 import (
 	"context"

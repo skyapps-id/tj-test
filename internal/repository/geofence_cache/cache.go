@@ -1,10 +1,10 @@
-// Package geofencecache keeps every geofence in memory in front of a
+// Package geofence_cache keeps every geofence in memory in front of a
 // GeofenceRepository (RFC §4.6): the geofence check runs on every MQTT
 // message, so its reads must not reach the database.
 //
 // Writes go to the database first and update the cache only on success
 // (write-through). A periodic reload catches rows changed outside the API.
-package geofencecache
+package geofence_cache
 
 import (
 	"context"
