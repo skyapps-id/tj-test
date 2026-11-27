@@ -24,13 +24,11 @@ func Run() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	ctn, err := container.New(ctx, cfg)
+	ctn, err := container.New(cfg)
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
 	defer ctn.Close()
-
-	go ctn.GeofenceCache.RunRefresh(ctx, cfg.Geofence.CacheRefresh)
 
 	mqttClient := mqtt.New(mqtt.Config{Broker: cfg.MQTT.Broker, ClientID: cfg.MQTT.ClientID})
 	router.RegisterMQTT(mqttClient, cfg, ctn)

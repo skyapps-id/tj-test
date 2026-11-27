@@ -8,8 +8,7 @@ import (
 )
 
 // findContainingSQL computes the haversine distance in meters on a sphere of
-// radius 6371000 m, the same formula as pkg/geo, so the database and the cache
-// agree. Plain SQL: no PostGIS needed.
+// radius 6371000 m, the same formula as pkg/geo. Plain SQL: no PostGIS needed.
 const findContainingSQL = `
 SELECT id, name, latitude, longitude, radius_meters, created_at, updated_at
 FROM (

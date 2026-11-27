@@ -8,8 +8,6 @@ import (
 var _ portsusecase.GeofenceUsecase = (*Usecase)(nil)
 
 type Usecase struct {
-	// geofenceRepo is the cached repository in production; the usecase does
-	// not know about the cache.
 	geofenceRepo repository.GeofenceRepository
 	state        *insideState
 }

@@ -12,8 +12,7 @@ var _ repository.GeofenceRepository = (*Repository)(nil)
 // returningAll makes PostgreSQL hand back the written row (RETURNING *).
 var returningAll = clause.Returning{}
 
-// Repository stores geofences in PostgreSQL. Wrap it with geofence_cache so
-// reads on the MQTT path never reach the database.
+// Repository stores geofences in PostgreSQL.
 type Repository struct {
 	db *gorm.DB
 }

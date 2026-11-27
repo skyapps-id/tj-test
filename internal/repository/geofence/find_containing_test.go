@@ -14,7 +14,7 @@ import (
 )
 
 // TestFindContainingSQLMatchesGo checks that the SQL haversine agrees with
-// pkg/geo, which the cache uses. It needs PostgreSQL with migrations applied:
+// pkg/geo. It needs PostgreSQL with migrations applied:
 //
 //	DB_INTEGRATION=1 go test ./internal/repository/geofence/
 //

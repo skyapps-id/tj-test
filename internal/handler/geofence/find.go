@@ -9,7 +9,7 @@ import (
 
 // List godoc
 // @Summary List geofences
-// @Description Served from the in-memory cache, ordered by id.
+// @Description Ordered by id.
 // @Tags Geofences
 // @Produce json
 // @Success 200 {object} response.SuccessResponse{data=[]model.GeofenceResponse}

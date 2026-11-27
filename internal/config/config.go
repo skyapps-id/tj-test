@@ -41,12 +41,6 @@ type Config struct {
 		// StepMeters is how far a bus moves per message.
 		StepMeters float64
 	}
-
-	Geofence struct {
-		// CacheRefresh reloads every geofence from the database, catching
-		// changes made outside the API (RFC §4.6).
-		CacheRefresh time.Duration
-	}
 }
 
 func Load() *Config {
@@ -74,8 +68,6 @@ func Load() *Config {
 	cfg.BusEmulator.VehicleIDs = getEnvSlice("VEHICLE_IDS", []string{"B1234XYZ"})
 	cfg.BusEmulator.Interval = getEnvDuration("PUBLISH_INTERVAL", 2*time.Second)
 	cfg.BusEmulator.StepMeters = getEnvFloat("STEP_METERS", 30)
-
-	cfg.Geofence.CacheRefresh = getEnvDuration("GEOFENCE_CACHE_REFRESH", 5*time.Minute)
 
 	return cfg
 }

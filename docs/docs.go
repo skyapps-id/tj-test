@@ -17,7 +17,7 @@ const docTemplate = `{
     "paths": {
         "/geofences": {
             "get": {
-                "description": "Served from the in-memory cache, ordered by id.",
+                "description": "Ordered by id.",
                 "produces": [
                     "application/json"
                 ],
