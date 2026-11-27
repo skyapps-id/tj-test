@@ -12,7 +12,8 @@ const (
 	VehicleLocationNotFound = "VEHICLE_LOCATION_NOT_FOUND"
 
 	// Geofence
-	GeofenceNotFound = "GEOFENCE_NOT_FOUND"
+	GeofenceNotFound      = "GEOFENCE_NOT_FOUND"
+	GeofenceAlreadyExists = "GEOFENCE_ALREADY_EXISTS"
 )
 
 var codeMap = map[string]int{
@@ -23,7 +24,8 @@ var codeMap = map[string]int{
 
 	VehicleLocationNotFound: http.StatusNotFound,
 
-	GeofenceNotFound: http.StatusNotFound,
+	GeofenceNotFound:      http.StatusNotFound,
+	GeofenceAlreadyExists: http.StatusConflict,
 }
 
 func HTTPStatus(bizCode string) int {

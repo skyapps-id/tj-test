@@ -50,7 +50,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Takes effect immediately for geofence checks, without a restart.",
+                "description": "Takes effect immediately for geofence checks, without a restart. A geofence with the same name (ignoring case) and coordinates is rejected with 409.",
                 "consumes": [
                     "application/json"
                 ],
@@ -93,6 +93,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
                         }
@@ -152,7 +158,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replaces every field; radius_meters falls back to 50 when omitted.",
+                "description": "Replaces every field; radius_meters falls back to 50 when omitted. Rejected with 409 when another geofence has the same name (ignoring case) and coordinates.",
                 "consumes": [
                     "application/json"
                 ],
@@ -208,6 +214,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
                         }

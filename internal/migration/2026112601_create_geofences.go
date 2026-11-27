@@ -18,6 +18,11 @@ func geofencesMigration() Migration {
 					updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 				);
 			`, `
+				-- A geofence with the same name (ignoring case) at the same point
+				-- is a duplicate; the index holds even for concurrent requests.
+				CREATE UNIQUE INDEX uq_geofences_name_coordinates
+					ON geofences (lower(name), latitude, longitude);
+			`, `
 				-- Seed so the demo raises a geofence event without manual input.
 				INSERT INTO geofences (name, latitude, longitude, radius_meters)
 				VALUES ('Bundaran HI', -6.2088, 106.8456, 50);

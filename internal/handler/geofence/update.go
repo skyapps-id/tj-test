@@ -9,7 +9,7 @@ import (
 
 // Update godoc
 // @Summary Update geofence
-// @Description Replaces every field; radius_meters falls back to 50 when omitted.
+// @Description Replaces every field; radius_meters falls back to 50 when omitted. Rejected with 409 when another geofence has the same name (ignoring case) and coordinates.
 // @Tags Geofences
 // @Accept json
 // @Produce json
@@ -18,6 +18,7 @@ import (
 // @Success 200 {object} response.SuccessResponse{data=model.GeofenceResponse}
 // @Failure 400 {object} response.ErrorResponse
 // @Failure 404 {object} response.ErrorResponse
+// @Failure 409 {object} response.ErrorResponse
 // @Router /geofences/{id} [put]
 func (h *GeofenceHandler) Update(c *fiber.Ctx) error {
 	id, err := parseID(c)

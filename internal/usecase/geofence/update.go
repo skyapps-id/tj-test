@@ -3,6 +3,7 @@ package geofence
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -14,7 +15,7 @@ import (
 func (u *Usecase) Update(ctx context.Context, id int64, req entity.GeofenceRequest) (*entity.Geofence, error) {
 	geofence := &entity.Geofence{
 		ID:           id,
-		Name:         req.Name,
+		Name:         strings.TrimSpace(req.Name),
 		Latitude:     req.Latitude,
 		Longitude:    req.Longitude,
 		RadiusMeters: radiusOrDefault(req.RadiusMeters),
@@ -22,6 +23,9 @@ func (u *Usecase) Update(ctx context.Context, id int64, req entity.GeofenceReque
 	err := u.geofenceRepo.Update(ctx, geofence)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apperror.New(apperror.GeofenceNotFound, "geofence not found")
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return nil, errAlreadyExists()
 	}
 	if err != nil {
 		logger.ErrorCtx(ctx, "failed to update geofence", "id", id, "error", err)

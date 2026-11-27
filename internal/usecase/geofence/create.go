@@ -2,6 +2,10 @@ package geofence
 
 import (
 	"context"
+	"errors"
+	"strings"
+
+	"gorm.io/gorm"
 
 	"github.com/skyapps-id/tj-test/internal/entity"
 	"github.com/skyapps-id/tj-test/internal/pkg/apperror"
@@ -10,12 +14,16 @@ import (
 
 func (u *Usecase) Create(ctx context.Context, req entity.GeofenceRequest) (*entity.Geofence, error) {
 	geofence := &entity.Geofence{
-		Name:         req.Name,
+		Name:         strings.TrimSpace(req.Name),
 		Latitude:     req.Latitude,
 		Longitude:    req.Longitude,
 		RadiusMeters: radiusOrDefault(req.RadiusMeters),
 	}
-	if err := u.geofenceRepo.Create(ctx, geofence); err != nil {
+	err := u.geofenceRepo.Create(ctx, geofence)
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return nil, errAlreadyExists()
+	}
+	if err != nil {
 		logger.ErrorCtx(ctx, "failed to create geofence", "error", err)
 		return nil, apperror.New(apperror.InternalError, "failed to create geofence")
 	}
@@ -28,4 +36,9 @@ func radiusOrDefault(r float64) float64 {
 		return entity.DefaultGeofenceRadiusMeters
 	}
 	return r
+}
+
+func errAlreadyExists() error {
+	return apperror.New(apperror.GeofenceAlreadyExists,
+		"a geofence with the same name and coordinates already exists")
 }

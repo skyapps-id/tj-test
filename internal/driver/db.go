@@ -17,6 +17,8 @@ import (
 func NewPostgresDB(cfg *config.Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{
 		Logger: newGormLogger(cfg.DB.LogLevel),
+		// Turns driver errors such as a unique violation into gorm.ErrDuplicatedKey.
+		TranslateError: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)

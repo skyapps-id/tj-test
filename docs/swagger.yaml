@@ -117,6 +117,8 @@ paths:
       consumes:
       - application/json
       description: Takes effect immediately for geofence checks, without a restart.
+        A geofence with the same name (ignoring case) and coordinates is rejected
+        with 409.
       parameters:
       - description: Geofence
         in: body
@@ -138,6 +140,10 @@ paths:
               type: object
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/response.ErrorResponse'
       summary: Create geofence
@@ -199,6 +205,8 @@ paths:
       consumes:
       - application/json
       description: Replaces every field; radius_meters falls back to 50 when omitted.
+        Rejected with 409 when another geofence has the same name (ignoring case)
+        and coordinates.
       parameters:
       - description: Geofence ID
         in: path
@@ -229,6 +237,10 @@ paths:
             $ref: '#/definitions/response.ErrorResponse'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/response.ErrorResponse'
       summary: Update geofence

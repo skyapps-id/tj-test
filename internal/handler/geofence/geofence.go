@@ -1,6 +1,8 @@
 package geofence
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/skyapps-id/tj-test/internal/handler/model"
@@ -30,6 +32,8 @@ func parseBody(c *fiber.Ctx) (model.GeofenceRequest, error) {
 	if err := c.BodyParser(&req); err != nil {
 		return req, apperror.New(apperror.InvalidRequest, "invalid request body")
 	}
+	// Trim first so a name of only spaces fails "required".
+	req.Name = strings.TrimSpace(req.Name)
 	if err := pkgValidator.Validate(req); err != nil {
 		return req, apperror.New(apperror.ValidationFailed, "validation failed").WithDetails(pkgValidator.FormatErrors(err))
 	}
