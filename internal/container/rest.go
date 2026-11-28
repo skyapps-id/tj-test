@@ -7,7 +7,9 @@ import (
 	"github.com/skyapps-id/tj-test/internal/driver"
 	portsusecase "github.com/skyapps-id/tj-test/internal/ports/usecase"
 	"github.com/skyapps-id/tj-test/internal/repository/geofence"
+	"github.com/skyapps-id/tj-test/internal/repository/vehicle_geofence_state"
 	"github.com/skyapps-id/tj-test/internal/repository/vehicle_location"
+	"github.com/skyapps-id/tj-test/internal/usecase"
 	usecasegeofence "github.com/skyapps-id/tj-test/internal/usecase/geofence"
 	usecasevehicle_location "github.com/skyapps-id/tj-test/internal/usecase/vehicle_location"
 )
@@ -24,9 +26,11 @@ func New(cfg *config.Config) (*Container, error) {
 		return nil, err
 	}
 
-	// Geofences are read from PostgreSQL on every check, so every instance
-	// of the service sees the same data without a cache to keep in sync.
-	geofenceUC := usecasegeofence.NewUsecase(geofence.NewRepository(db))
+	geofenceUC := usecasegeofence.NewUsecase(
+		geofence.NewRepository(db),
+		vehicle_geofence_state.NewRepository(db),
+		usecase.NewTransactionManager(db),
+	)
 
 	return &Container{
 		GeofenceUsecase:        geofenceUC,

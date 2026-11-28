@@ -9,9 +9,14 @@ var _ portsusecase.GeofenceUsecase = (*Usecase)(nil)
 
 type Usecase struct {
 	geofenceRepo repository.GeofenceRepository
-	state        *insideState
+	stateRepo    repository.VehicleGeofenceStateRepository
+	txManager    portsusecase.TransactionManager
 }
 
-func NewUsecase(geofenceRepo repository.GeofenceRepository) *Usecase {
-	return &Usecase{geofenceRepo: geofenceRepo, state: newInsideState()}
+func NewUsecase(
+	geofenceRepo repository.GeofenceRepository,
+	stateRepo repository.VehicleGeofenceStateRepository,
+	txManager portsusecase.TransactionManager,
+) *Usecase {
+	return &Usecase{geofenceRepo: geofenceRepo, stateRepo: stateRepo, txManager: txManager}
 }

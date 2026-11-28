@@ -2,7 +2,8 @@ package geofence
 
 import (
 	"context"
-	"sync"
+
+	"gorm.io/gorm"
 
 	"github.com/skyapps-id/tj-test/internal/entity"
 	"github.com/skyapps-id/tj-test/internal/pkg/apperror"
@@ -16,34 +17,30 @@ const (
 	statusOut = "OUT"
 )
 
-// insideState remembers which geofences each vehicle was in at its last
-// location, so an event fires when it enters, not on every message while it
-// stays inside. It lives in memory: after a restart, a vehicle already
-// inside a geofence raises one more entry.
-type insideState struct {
-	mu     sync.Mutex
-	inside map[string]map[int64]entity.Geofence // vehicle_id -> geofences it is in
-}
-
-func newInsideState() *insideState {
-	return &insideState{inside: map[string]map[int64]entity.Geofence{}}
-}
-
-// DetectEntry finds the geofences containing the location and raises
-// geofence_entry for each one the vehicle was not in before.
 func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocation) error {
-	containing, err := u.geofenceRepo.FindContaining(ctx, location.Latitude, location.Longitude)
+	entered, exitedID, stale, err := u.transition(ctx, location)
 	if err != nil {
-		logger.ErrorCtx(ctx, "failed to find geofences", "vehicle_id", location.VehicleID, "error", err)
+		logger.ErrorCtx(ctx, "failed to check geofences", "vehicle_id", location.VehicleID, "error", err)
 		return apperror.New(apperror.InternalError, "failed to check geofences")
 	}
+	if stale {
+		logger.WarnCtx(ctx, "geofence check skipped: older than the last location",
+			"vehicle_id", location.VehicleID, "timestamp", location.Timestamp)
+		return nil
+	}
 
-	// Only a change of status is logged: OUT -> IN below as the event, and
-	// IN -> OUT as an exit. A vehicle staying IN or OUT logs nothing.
-	entered, exited := u.state.update(location.VehicleID, containing)
-
-	for _, g := range entered {
-		// Logged for now; the RabbitMQ publisher replaces this.
+	if exitedID != nil {
+		logger.InfoCtx(ctx, "geofence exit",
+			"vehicle_id", location.VehicleID,
+			"status", statusOut,
+			"latitude", location.Latitude,
+			"longitude", location.Longitude,
+			"timestamp", location.Timestamp,
+			"geofence_id", *exitedID,
+		)
+	}
+	// TODO: publish to RabbitMQ.
+	if entered != nil {
 		logger.InfoCtx(ctx, "geofence event",
 			"vehicle_id", location.VehicleID,
 			"status", statusIn,
@@ -51,44 +48,81 @@ func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocati
 			"latitude", location.Latitude,
 			"longitude", location.Longitude,
 			"timestamp", location.Timestamp,
-			"geofence_id", g.ID,
-			"geofence_name", g.Name,
-		)
-	}
-	for _, g := range exited {
-		// The spec asks for entry events only; an exit is logged, not sent.
-		logger.InfoCtx(ctx, "geofence exit",
-			"vehicle_id", location.VehicleID,
-			"status", statusOut,
-			"latitude", location.Latitude,
-			"longitude", location.Longitude,
-			"timestamp", location.Timestamp,
-			"geofence_id", g.ID,
-			"geofence_name", g.Name,
+			"geofence_id", entered.ID,
+			"geofence_name", entered.Name,
 		)
 	}
 	return nil
 }
 
-// update stores the geofences the vehicle is in now and returns the ones it
-// entered (OUT -> IN) and exited (IN -> OUT) since its previous location.
-func (s *insideState) update(vehicleID string, containing []entity.Geofence) (entered, exited []entity.Geofence) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// transition moves the vehicle to the nearest geofence containing the
+// location, or to none, and returns the geofence it entered and the ID of
+// the one it left.
+func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocation) (entered *entity.Geofence, exitedID *int64, stale bool, err error) {
+	containing, err := u.geofenceRepo.FindContaining(ctx, location.Latitude, location.Longitude)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	var nearest *entity.Geofence
+	var nearestID *int64
+	if len(containing) > 0 {
+		nearest = &containing[0]
+		nearestID = &nearest.ID
+	}
 
-	was := s.inside[vehicleID]
-	now := make(map[int64]entity.Geofence, len(containing))
-	for _, g := range containing {
-		now[g.ID] = g
-		if _, in := was[g.ID]; !in {
-			entered = append(entered, g)
+	err = u.txManager.WithTransaction(ctx, func(tx *gorm.DB) error {
+		repo := u.stateRepo.WithTx(tx)
+
+		// Pessimistic lock: other replicas handling this vehicle wait here.
+		state, err := repo.FindAndLock(ctx, location.VehicleID)
+		if err != nil {
+			return err
 		}
-	}
-	for id, g := range was {
-		if _, in := now[id]; !in {
-			exited = append(exited, g)
+		if state == nil {
+			created, err := repo.Create(ctx, next(nil, location, nearestID))
+			if err != nil {
+				return err
+			}
+			if created {
+				entered = nearest
+				return nil
+			}
+			// Another replica inserted it first: lock its row like any other.
+			if state, err = repo.FindAndLock(ctx, location.VehicleID); err != nil {
+				return err
+			}
 		}
+		if location.Timestamp < state.LastTimestamp {
+			stale = true
+			return nil
+		}
+
+		if !sameID(state.GeofenceID, nearestID) {
+			exitedID, entered = state.GeofenceID, nearest
+		}
+		return repo.Update(ctx, next(state, location, nearestID))
+	})
+	if err != nil {
+		return nil, nil, false, err
 	}
-	s.inside[vehicleID] = now
-	return entered, exited
+	return entered, exitedID, stale, nil
+}
+
+// next keeps entered_at while the vehicle stays in the same geofence.
+func next(prev *entity.VehicleState, location entity.VehicleLocation, geofenceID *int64) entity.VehicleState {
+	s := entity.VehicleState{VehicleID: location.VehicleID, LastTimestamp: location.Timestamp, GeofenceID: geofenceID}
+	switch {
+	case prev != nil && sameID(prev.GeofenceID, geofenceID):
+		s.EnteredAt = prev.EnteredAt
+	case geofenceID != nil:
+		s.EnteredAt = &location.Timestamp
+	}
+	return s
+}
+
+func sameID(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
