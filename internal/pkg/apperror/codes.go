@@ -8,10 +8,8 @@ const (
 	InternalError    = "INTERNAL_ERROR"
 	NotFound         = "NOT_FOUND"
 
-	// Vehicle location
 	VehicleLocationNotFound = "VEHICLE_LOCATION_NOT_FOUND"
 
-	// Geofence
 	GeofenceNotFound      = "GEOFENCE_NOT_FOUND"
 	GeofenceAlreadyExists = "GEOFENCE_ALREADY_EXISTS"
 )

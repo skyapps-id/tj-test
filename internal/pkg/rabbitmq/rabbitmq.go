@@ -1,11 +1,3 @@
-// Package rabbitmq is a small wrapper over amqp091 for this service: declare
-// the topology, register a handler per queue, connect, publish. It reconnects
-// after the connection drops and restarts the consumers.
-//
-//	client := rabbitmq.New(rabbitmq.Config{URL: "amqp://guest:guest@localhost:5672/", Setup: declare})
-//	client.Consume("geofence_alerts", handler.Handle)
-//	if err := client.Connect(); err != nil { ... }
-//	defer client.Close()
 package rabbitmq
 
 import (
@@ -22,31 +14,20 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/logger"
 )
 
-// Message is one received message.
 type Message struct {
 	RoutingKey string
 	Body       []byte
 }
 
-// Handler processes one message. nil acks it; an error drops it (nack
-// without requeue), since redelivering the same bytes rarely helps.
 type Handler func(ctx context.Context, msg Message) error
 
 type Config struct {
-	// URL such as amqp://guest:guest@localhost:5672/.
-	URL string
-	// Setup declares exchanges, queues and bindings. It runs on every
-	// (re)connect, so it must be idempotent.
-	Setup func(ch *amqp.Channel) error
-	// HandlerTimeout bounds one handler call. Default 5s.
+	URL            string
+	Setup          func(ch *amqp.Channel) error
 	HandlerTimeout time.Duration
-	// ConnectTimeout is how long Connect keeps retrying. Default 30s.
 	ConnectTimeout time.Duration
-	// Prefetch is the most unacked messages a consumer holds. Default 10.
-	Prefetch int
-	// Concurrency is the goroutines handling each queue. Default 1, which
-	// keeps messages in order.
-	Concurrency int
+	Prefetch       int
+	Concurrency    int
 }
 
 type Client struct {
@@ -77,14 +58,12 @@ func New(cfg Config) *Client {
 	return &Client{cfg: cfg, consumers: map[string]Handler{}, done: make(chan struct{})}
 }
 
-// Consume registers handler for queue. Call it before Connect.
 func (c *Client) Consume(queue string, handler Handler) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.consumers[queue] = handler
 }
 
-// Connect dials the broker, retrying until ConnectTimeout.
 func (c *Client) Connect() error {
 	deadline := time.Now().Add(c.cfg.ConnectTimeout)
 	for {
@@ -143,8 +122,6 @@ func (c *Client) connect() error {
 	return nil
 }
 
-// reconnect waits for the connection to drop, then dials again until it
-// succeeds or Close is called.
 func (c *Client) reconnect(closed <-chan *amqp.Error) {
 	select {
 	case <-c.done:
@@ -195,7 +172,6 @@ func (c *Client) consume(conn *amqp.Connection, queue string, handler Handler) e
 	return nil
 }
 
-// Publish sends body as persistent JSON and waits for the broker to confirm.
 func (c *Client) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	c.mu.Lock()
 	ch := c.pubCh
@@ -223,7 +199,6 @@ func (c *Client) Publish(ctx context.Context, exchange, routingKey string, body 
 	return nil
 }
 
-// PublishJSON marshals v and publishes it.
 func (c *Client) PublishJSON(ctx context.Context, exchange, routingKey string, v any) error {
 	body, err := json.Marshal(v)
 	if err != nil {
@@ -245,8 +220,6 @@ func (c *Client) Close() {
 	})
 }
 
-// wrap gives each message a trace ID and a timeout, logs a returned error,
-// and recovers a panicking handler. It reports whether to ack.
 func wrap(handler Handler, timeout time.Duration) func(queue string, msg Message) bool {
 	return func(queue string, msg Message) (ok bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)

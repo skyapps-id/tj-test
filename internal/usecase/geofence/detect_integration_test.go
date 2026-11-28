@@ -20,13 +20,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/usecase"
 )
 
-// These tests need PostgreSQL with migrations applied:
-//
-//	DB_INTEGRATION=1 go test ./internal/usecase/geofence/
-//
-// They commit for real (locks only matter across transactions), on a
-// geofence and vehicles of their own that they delete afterwards.
-
 func integrationDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	if os.Getenv("DB_INTEGRATION") != "1" {
@@ -44,14 +37,10 @@ func integrationDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// replica builds a usecase the way the container does: one per service
-// replica, sharing only the database.
 func replica(db *gorm.DB) *Usecase {
 	return NewUsecase(geofence.NewRepository(db), vehicle_geofence_state.NewRepository(db), usecase.NewTransactionManager(db), &fakePublisher{})
 }
 
-// testGeofence creates a geofence far from the seed data and a vehicle ID,
-// and removes both when the test ends.
 func testGeofence(t *testing.T, db *gorm.DB) (entity.Geofence, string) {
 	t.Helper()
 	suffix := fmt.Sprint(time.Now().UnixNano())
@@ -67,8 +56,7 @@ func testGeofence(t *testing.T, db *gorm.DB) (entity.Geofence, string) {
 	return *g, vehicleID
 }
 
-// Many messages for one vehicle, inside the geofence, handled at once by two
-// replicas: exactly one of them raises the entry.
+// Two replicas handle many messages for one vehicle at once: exactly one entry.
 func TestConcurrentReplicasRaiseOneEntry(t *testing.T) {
 	db := integrationDB(t)
 	g, vehicleID := testGeofence(t, db)
@@ -115,9 +103,8 @@ func TestConcurrentReplicasRaiseOneEntry(t *testing.T) {
 	}
 }
 
-// A vehicle never seen before, its first messages handled at once by two
-// replicas: both find no row, one inserts it, the other locks it and sees
-// the vehicle already inside.
+// A vehicle never seen before: one replica inserts it, the other locks it
+// and sees the vehicle already inside.
 func TestConcurrentFirstSightRaisesOneEntry(t *testing.T) {
 	db := integrationDB(t)
 	g, vehicleID := testGeofence(t, db)
@@ -193,7 +180,6 @@ func TestLockSerializesReadAndWrite(t *testing.T) {
 	repo := vehicle_geofence_state.NewRepository(db)
 	ctx := context.Background()
 
-	// The vehicle's row exists, as it does for any vehicle seen before.
 	if _, err := repo.Create(ctx, entity.VehicleState{VehicleID: vehicleID}); err != nil {
 		t.Fatal(err)
 	}
@@ -252,8 +238,6 @@ func TestLockSerializesReadAndWrite(t *testing.T) {
 	}
 }
 
-// The lock is pessimistic: while one transaction holds a vehicle's row,
-// another one trying to lock it waits.
 func TestLockBlocksOtherTransactions(t *testing.T) {
 	db := integrationDB(t)
 	_, vehicleID := testGeofence(t, db)
@@ -278,7 +262,6 @@ func TestLockBlocksOtherTransactions(t *testing.T) {
 	}()
 	<-locked
 
-	// While the first transaction holds the row, a second lock must wait.
 	waitCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 	defer cancel()
 	err := db.WithContext(waitCtx).Transaction(func(tx *gorm.DB) error {
@@ -292,7 +275,6 @@ func TestLockBlocksOtherTransactions(t *testing.T) {
 		t.Fatalf("second lock failed without waiting: %v", err)
 	}
 
-	// Once the first one commits, the lock is free again.
 	close(release)
 	if err := <-holder; err != nil {
 		t.Fatal(err)

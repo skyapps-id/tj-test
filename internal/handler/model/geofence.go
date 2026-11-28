@@ -2,13 +2,10 @@ package model
 
 import "github.com/skyapps-id/tj-test/internal/entity"
 
-// GeofenceRequest is the body of create and update. Coordinates are pointers
-// so a missing field is told apart from 0.
 type GeofenceRequest struct {
-	Name      string   `json:"name" validate:"required,min=1,max=100" example:"Halte Sarinah"`
-	Latitude  *float64 `json:"latitude" validate:"required,min=-90,max=90" example:"-6.1875"`
-	Longitude *float64 `json:"longitude" validate:"required,min=-180,max=180" example:"106.8234"`
-	// RadiusMeters defaults to 50 when omitted.
+	Name         string   `json:"name" validate:"required,min=1,max=100" example:"Halte Sarinah"`
+	Latitude     *float64 `json:"latitude" validate:"required,min=-90,max=90" example:"-6.1875"`
+	Longitude    *float64 `json:"longitude" validate:"required,min=-180,max=180" example:"106.8234"`
 	RadiusMeters *float64 `json:"radius_meters" validate:"omitempty,gt=0,max=10000" example:"50"`
 }
 

@@ -1,6 +1,3 @@
-// Package vehicle_location is the MQTT delivery layer for vehicle locations:
-// it parses and validates messages, then hands them to a usecase, like the
-// HTTP handlers do.
 package vehicle_location
 
 import (
@@ -26,13 +23,9 @@ func NewLocationHandler(locationUC usecase.VehicleLocationUsecase) *LocationHand
 	return &LocationHandler{locationUC: locationUC}
 }
 
-// Handle processes /fleet/vehicle/{vehicle_id}/location. The mqtt package
-// supplies the trace ID and timeout on ctx.
 func (h *LocationHandler) Handle(ctx context.Context, msg mqtt.Message) error {
 	location, err := parseLocation(msg.Topic, msg.Payload)
 	if err != nil {
-		// Invalid messages are dropped with a warning: resending the same
-		// bytes cannot make them valid, so this is not a handler failure.
 		logger.WarnCtx(ctx, "mqtt message rejected",
 			"topic", msg.Topic,
 			"payload", string(msg.Payload),
@@ -53,7 +46,6 @@ func (h *LocationHandler) Handle(ctx context.Context, msg mqtt.Message) error {
 	return nil
 }
 
-// validationError carries the per-field details from the validator.
 type validationError struct {
 	details map[string]string
 }
@@ -66,7 +58,6 @@ func (e *validationError) Error() string {
 	return "validation failed: " + strings.Join(parts, ", ")
 }
 
-// parseLocation checks the topic, decodes the JSON strictly and validates it.
 func parseLocation(topic string, payload []byte) (*model.VehicleLocationMessage, error) {
 	topicVehicleID, err := vehicleIDFromTopic(topic)
 	if err != nil {
@@ -92,7 +83,6 @@ func parseLocation(topic string, payload []byte) (*model.VehicleLocationMessage,
 	return &msg, nil
 }
 
-// vehicleIDFromTopic reads {vehicle_id} from /fleet/vehicle/{vehicle_id}/location.
 func vehicleIDFromTopic(topic string) (string, error) {
 	parts := strings.Split(topic, "/")
 	if len(parts) != 5 || parts[0] != "" || parts[1] != "fleet" || parts[2] != "vehicle" || parts[4] != "location" || parts[3] == "" {

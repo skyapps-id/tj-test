@@ -7,8 +7,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/rabbitmq"
 )
 
-// NewRabbitMQ declares exchange fleet.events (topic) and queue
-// geofence_alerts bound to it; server and worker both call it.
 func NewRabbitMQ(cfg *config.Config) *rabbitmq.Client {
 	r := cfg.RabbitMQ
 	return rabbitmq.New(rabbitmq.Config{

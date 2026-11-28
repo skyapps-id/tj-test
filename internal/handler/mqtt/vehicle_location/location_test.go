@@ -29,11 +29,9 @@ func TestParseLocationValid(t *testing.T) {
 
 func TestParseLocationRejects(t *testing.T) {
 	tests := []struct {
-		name    string
-		topic   string
-		payload string
-		// wantField is a field the validation details must name; empty when
-		// the rejection is not a validation error.
+		name      string
+		topic     string
+		payload   string
 		wantField string
 		wantText  string
 	}{

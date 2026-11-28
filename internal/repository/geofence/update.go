@@ -9,8 +9,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/repository/model"
 )
 
-// Update replaces every editable field and returns the stored row, so
-// created_at and updated_at come from the database.
 func (r *Repository) Update(ctx context.Context, geofence *entity.Geofence) error {
 	var m model.Geofence
 	res := r.db.WithContext(ctx).

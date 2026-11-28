@@ -28,7 +28,6 @@ func (r *fakeLocationRepo) FindHistory(context.Context, string, int64, int64) ([
 	return nil, nil
 }
 
-// fakeGeofenceUC records DetectEntry calls; the CRUD methods are unused here.
 type fakeGeofenceUC struct {
 	portsusecase.GeofenceUsecase
 	detected []entity.VehicleLocation

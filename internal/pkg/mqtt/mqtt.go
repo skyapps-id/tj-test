@@ -1,11 +1,3 @@
-// Package mqtt is a small wrapper over paho for this service: register a
-// handler per topic, connect, publish. Subscriptions are restored after every
-// reconnect, and each message gets a trace ID, a timeout and panic recovery.
-//
-//	client := mqtt.New(mqtt.Config{Broker: "tcp://localhost:1883", ClientID: "fleet-server"})
-//	client.Subscribe("/fleet/vehicle/+/location", handler.Handle)
-//	if err := client.Connect(); err != nil { ... }
-//	defer client.Close()
 package mqtt
 
 import (
@@ -22,28 +14,18 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/logger"
 )
 
-// Message is one received MQTT message.
 type Message struct {
 	Topic   string
 	Payload []byte
 }
 
-// Handler processes one message. A returned error is logged; the message is
-// not redelivered, since resending the same bytes rarely helps.
 type Handler func(ctx context.Context, msg Message) error
 
 type Config struct {
-	// Broker is a URL such as tcp://localhost:1883.
-	Broker string
-	// ClientID must be unique per connected client: the broker drops the
-	// older of two clients with one ID.
-	ClientID string
-	// QoS for subscribe and publish. Default 1: at least once.
-	QoS byte
-	// HandlerTimeout bounds one handler call. Default 5s.
+	Broker         string
+	ClientID       string
+	QoS            byte
 	HandlerTimeout time.Duration
-	// ConnectTimeout is how long Connect waits before leaving the client to
-	// keep retrying in the background. Default 30s.
 	ConnectTimeout time.Duration
 }
 
@@ -92,8 +74,6 @@ func New(cfg Config) *Client {
 	return c
 }
 
-// Subscribe registers handler for topic (wildcards + and # allowed). Call it
-// before Connect; a call on a connected client subscribes right away.
 func (c *Client) Subscribe(topic string, handler Handler) {
 	c.mu.Lock()
 	c.handlers[topic] = handler
@@ -104,9 +84,6 @@ func (c *Client) Subscribe(topic string, handler Handler) {
 	}
 }
 
-// Connect connects to the broker. If the broker is not up within
-// ConnectTimeout, it returns nil and the client keeps retrying in the
-// background; registered topics are subscribed once it connects.
 func (c *Client) Connect() error {
 	token := c.client.Connect()
 	if !token.WaitTimeout(c.cfg.ConnectTimeout) {
@@ -119,7 +96,6 @@ func (c *Client) Connect() error {
 	return nil
 }
 
-// Publish sends payload to topic and waits for the broker to accept it.
 func (c *Client) Publish(ctx context.Context, topic string, payload []byte) error {
 	token := c.client.Publish(topic, c.cfg.QoS, false, payload)
 	select {
@@ -133,7 +109,6 @@ func (c *Client) Publish(ctx context.Context, topic string, payload []byte) erro
 	}
 }
 
-// PublishJSON marshals v and publishes it.
 func (c *Client) PublishJSON(ctx context.Context, topic string, v interface{}) error {
 	payload, err := json.Marshal(v)
 	if err != nil {
@@ -142,7 +117,6 @@ func (c *Client) PublishJSON(ctx context.Context, topic string, v interface{}) e
 	return c.Publish(ctx, topic, payload)
 }
 
-// Close disconnects, giving in-flight work 250 ms to finish.
 func (c *Client) Close() {
 	c.client.Disconnect(250)
 	logger.Info("mqtt disconnected", "broker", c.cfg.Broker)
@@ -174,8 +148,6 @@ func (c *Client) subscribe(topic string, handler Handler) {
 	logger.Info("mqtt subscribed", "topic", topic)
 }
 
-// wrap gives each message its own context (trace ID + timeout), logs a
-// returned error, and keeps a panicking handler from killing the client.
 func wrap(handler Handler, timeout time.Duration) func(Message) {
 	return func(msg Message) {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)

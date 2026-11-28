@@ -11,7 +11,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/repository/model"
 )
 
-// FindAndLock returns nil when the vehicle has no state yet.
 func (r *Repository) FindAndLock(ctx context.Context, vehicleID string) (*entity.VehicleState, error) {
 	var s model.VehicleState
 	err := r.db.WithContext(ctx).

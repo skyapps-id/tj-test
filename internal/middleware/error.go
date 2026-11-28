@@ -10,8 +10,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/response"
 )
 
-// ErrorHandler is Fiber's app-level error handler: every error returned by a
-// handler or middleware ends here and is written as the JSON error envelope.
 func ErrorHandler(c *fiber.Ctx, err error) error {
 	var appErr *apperror.AppError
 	if errors.As(err, &appErr) {
@@ -35,7 +33,6 @@ func ErrorHandler(c *fiber.Ctx, err error) error {
 	})
 }
 
-// statusFromError is the status ErrorHandler will write for err.
 func statusFromError(err error) int {
 	var appErr *apperror.AppError
 	if errors.As(err, &appErr) {
@@ -48,7 +45,6 @@ func statusFromError(err error) int {
 	return fiber.StatusInternalServerError
 }
 
-// RespondError writes the JSON error envelope for an AppError.
 func RespondError(c *fiber.Ctx, appErr *apperror.AppError) error {
 	logger.ErrorCtx(c.UserContext(), "request error",
 		"method", c.Method(),

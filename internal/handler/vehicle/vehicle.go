@@ -25,7 +25,6 @@ func validate(req interface{}) error {
 	return nil
 }
 
-// queryInt64 reads an optional integer query parameter: nil when absent.
 func queryInt64(c *fiber.Ctx, key string) (*int64, error) {
 	raw := c.Query(key)
 	if raw == "" {

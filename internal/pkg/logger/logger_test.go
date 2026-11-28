@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// capture swaps the root logger for one writing to a buffer, set up as Init
-// would for level.
 func capture(t *testing.T, level string) *bytes.Buffer {
 	t.Helper()
 	old := root

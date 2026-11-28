@@ -24,8 +24,7 @@ func NewPostgresDB(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
-	// database/sql keeps only 2 idle connections by default; every MQTT
-	// message writes a row, so keep enough of them warm.
+	// Every MQTT message writes a row; keep more than the default 2 idle connections.
 	sqlDB, err := db.DB()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database handle: %w", err)

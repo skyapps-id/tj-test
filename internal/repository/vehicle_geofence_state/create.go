@@ -9,7 +9,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/repository/model"
 )
 
-// Create returns false when another transaction inserted the vehicle first.
 func (r *Repository) Create(ctx context.Context, state entity.VehicleState) (bool, error) {
 	s := model.VehicleState{
 		VehicleID:     state.VehicleID,

@@ -13,13 +13,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/geo"
 )
 
-// TestFindContainingSQLMatchesGo checks that the SQL haversine agrees with
-// pkg/geo. It needs PostgreSQL with migrations applied:
-//
-//	DB_INTEGRATION=1 go test ./internal/repository/geofence/
-//
-// Everything runs in a transaction that is rolled back, so existing rows are
-// left alone.
 func TestFindContainingSQLMatchesGo(t *testing.T) {
 	if os.Getenv("DB_INTEGRATION") != "1" {
 		t.Skip("set DB_INTEGRATION=1 to run against PostgreSQL")

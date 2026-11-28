@@ -9,8 +9,7 @@ var _ portsusecase.VehicleLocationUsecase = (*Usecase)(nil)
 
 type Usecase struct {
 	locationRepo repository.VehicleLocationRepository
-	// geofenceUC checks every saved location for geofence entries.
-	geofenceUC portsusecase.GeofenceUsecase
+	geofenceUC   portsusecase.GeofenceUsecase
 }
 
 func NewUsecase(locationRepo repository.VehicleLocationRepository, geofenceUC portsusecase.GeofenceUsecase) *Usecase {

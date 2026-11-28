@@ -1,5 +1,3 @@
-// Package geo holds the distance math shared by the geofence check and the
-// bus emulator.
 package geo
 
 import "math"
@@ -11,7 +9,6 @@ type Point struct {
 	Longitude float64
 }
 
-// DistanceMeters is the great-circle distance between a and b (haversine).
 func DistanceMeters(a, b Point) float64 {
 	lat1 := toRad(a.Latitude)
 	lat2 := toRad(b.Latitude)
@@ -23,8 +20,6 @@ func DistanceMeters(a, b Point) float64 {
 	return 2 * earthRadiusMeters * math.Asin(math.Sqrt(h))
 }
 
-// Interpolate returns the point at fraction t (0..1) of the way from a to b.
-// Linear in degrees, which is accurate enough over a few hundred meters.
 func Interpolate(a, b Point, t float64) Point {
 	return Point{
 		Latitude:  a.Latitude + (b.Latitude-a.Latitude)*t,

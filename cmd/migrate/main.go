@@ -11,7 +11,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/migration"
 )
 
-// Usage: migrate [up|down]
 func main() {
 	flag.Parse()
 

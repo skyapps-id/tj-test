@@ -27,10 +27,8 @@ type Config struct {
 	}
 
 	MQTT struct {
-		// Broker is a URL such as tcp://localhost:1883.
-		Broker   string
-		ClientID string
-		// LocationTopic is the subscription; + matches one vehicle_id.
+		Broker        string
+		ClientID      string
 		LocationTopic string
 	}
 
@@ -39,16 +37,13 @@ type Config struct {
 		Exchange        string
 		GeofenceQueue   string
 		GeofenceRouting string
-		// Prefetch and Concurrency apply to the worker's consumer.
-		Prefetch    int
-		Concurrency int
+		Prefetch        int
+		Concurrency     int
 	}
 
-	// BusEmulator configures cmd/bus_emulator.
 	BusEmulator struct {
 		VehicleIDs []string
 		Interval   time.Duration
-		// StepMeters is how far a bus moves per message.
 		StepMeters float64
 	}
 }

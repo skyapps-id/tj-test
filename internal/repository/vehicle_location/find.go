@@ -7,8 +7,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/repository/model"
 )
 
-// FindLatest orders by the reported timestamp, not by insert order, so a
-// late message cannot become the latest location.
 func (r *Repository) FindLatest(ctx context.Context, vehicleID string) (*entity.VehicleLocation, error) {
 	var m model.VehicleLocation
 	if err := r.db.WithContext(ctx).

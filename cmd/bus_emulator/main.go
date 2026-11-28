@@ -1,9 +1,3 @@
-// Command bus_emulator publishes mock GPS locations to MQTT, one message per
-// vehicle every PUBLISH_INTERVAL (default 2s), on
-// /fleet/vehicle/{vehicle_id}/location.
-//
-// Each bus drives back and forth along a route through the seed geofence
-// point, so geofence events show up in a demo without manual input.
 package main
 
 import (
@@ -20,12 +14,8 @@ import (
 	"github.com/skyapps-id/tj-test/internal/pkg/mqtt"
 )
 
-// publishTimeout bounds waiting for the broker to accept one message.
 const publishTimeout = 5 * time.Second
 
-// route runs about 200 m on either side of the seed geofence point
-// (-6.2088, 106.8456) and passes straight through it, so a bus starting at
-// the end reaches the geofence within about 15 seconds.
 var route = []geo.Point{
 	{Latitude: -6.2073, Longitude: 106.8446},
 	{Latitude: -6.2088, Longitude: 106.8456},
@@ -107,7 +97,6 @@ func publish(ctx context.Context, client *mqtt.Client, vehicleID string, p geo.P
 		"latitude", msg.Latitude, "longitude", msg.Longitude, "timestamp", msg.Timestamp)
 }
 
-// bus walks the path forward, then back, forever.
 type bus struct {
 	vehicleID string
 	index     int
@@ -129,8 +118,6 @@ func (b *bus) advance() {
 	b.index += b.direction
 }
 
-// buildPath splits each leg of the route into steps of about stepMeters, so a
-// bus never jumps over a 50 m geofence.
 func buildPath(waypoints []geo.Point, stepMeters float64) []geo.Point {
 	if stepMeters <= 0 {
 		stepMeters = 30
@@ -146,7 +133,6 @@ func buildPath(waypoints []geo.Point, stepMeters float64) []geo.Point {
 	return path
 }
 
-// round6 keeps about 0.1 m of precision, like a GPS receiver reports.
 func round6(v float64) float64 {
 	return float64(int64(v*1e6+sign(v)*0.5)) / 1e6
 }

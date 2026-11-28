@@ -12,7 +12,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/ports/repository"
 )
 
-// fakeGeofenceRepo answers FindContaining per latitude, nearest first.
 type fakeGeofenceRepo struct {
 	repository.GeofenceRepository
 	answer map[float64][]entity.Geofence
@@ -89,7 +88,6 @@ func newTestUsecase() (*Usecase, *fakeGeofenceRepo) {
 	return NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}, &fakePublisher{}), geofences
 }
 
-// move returns the IDs entered and exited, 0 for none.
 func move(t *testing.T, u *Usecase, vehicleID string, lat float64, ts int64) (in, out int64, stale bool) {
 	t.Helper()
 	entered, exitedID, stale, err := u.transition(context.Background(), entity.VehicleLocation{VehicleID: vehicleID, Latitude: lat, Timestamp: ts})

@@ -17,8 +17,6 @@ func NewAlertHandler() *AlertHandler {
 	return &AlertHandler{}
 }
 
-// Handle logs a geofence alert. An invalid message returns an error, so it
-// is dropped instead of acked.
 func (h *AlertHandler) Handle(ctx context.Context, msg rabbitmq.Message) error {
 	var alert model.GeofenceAlertMessage
 	if err := json.Unmarshal(msg.Body, &alert); err != nil {

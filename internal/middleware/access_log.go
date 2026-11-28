@@ -18,8 +18,7 @@ func AccessLog(c *fiber.Ctx) error {
 
 	err := c.Next()
 
-	// Fiber writes the error response after the middleware chain returns, so
-	// take the status from the error when there is one.
+	// Fiber writes the error response after the chain returns.
 	status := c.Response().StatusCode()
 	if err != nil {
 		status = statusFromError(err)

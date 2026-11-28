@@ -17,8 +17,6 @@ const traceIDKey ctxKey = "trace_id"
 
 var root *slog.Logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-// projectRoot is trimmed from source paths so they read
-// internal/usecase/geofence/detect.go:13 on any machine or container.
 var projectRoot = func() string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -28,8 +26,6 @@ var projectRoot = func() string {
 	return filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(file)))) + string(filepath.Separator)
 }()
 
-// Init sets the level. At debug, every log line also carries "source": the
-// file and line that called the logger.
 func Init(level string) {
 	var lvl slog.Level
 	switch strings.ToLower(level) {
@@ -49,7 +45,6 @@ func Init(level string) {
 	}))
 }
 
-// shortSource writes the source as "path/from/root.go:line".
 func shortSource(_ []string, a slog.Attr) slog.Attr {
 	if a.Key != slog.SourceKey {
 		return a

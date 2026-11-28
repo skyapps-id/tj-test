@@ -38,7 +38,6 @@ func NewWithFiber(cfg *config.Config, ctn *container.Container) *fiber.App {
 	app.Get("/health", healthH.Check)
 
 	if cfg.EnableSwagger {
-		// UI at /swagger/index.html; import /swagger/doc.json into Postman.
 		app.Get("/swagger/*", swagger.HandlerDefault)
 	}
 

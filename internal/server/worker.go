@@ -12,7 +12,6 @@ import (
 	"github.com/skyapps-id/tj-test/internal/router"
 )
 
-// RunWorker consumes geofence_alerts until SIGINT or SIGTERM.
 func RunWorker() {
 	cfg := config.Load()
 	logger.Init(cfg.LogLevel)

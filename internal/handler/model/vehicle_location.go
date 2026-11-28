@@ -6,16 +6,12 @@ type VehicleIDParam struct {
 	VehicleID string `json:"vehicle_id" validate:"required,max=32"`
 }
 
-// VehicleHistoryQuery holds ?start=&end= in Unix seconds, both inclusive.
-// Pointers tell a missing parameter apart from 0.
 type VehicleHistoryQuery struct {
 	VehicleIDParam
 	Start *int64 `json:"start" validate:"required,gte=0"`
 	End   *int64 `json:"end" validate:"required,gte=0"`
 }
 
-// VehicleLocationResponse is the shape the test spec shows, returned without
-// the {"data": ...} envelope.
 type VehicleLocationResponse struct {
 	VehicleID string  `json:"vehicle_id" example:"B1234XYZ"`
 	Latitude  float64 `json:"latitude" example:"-6.2088"`

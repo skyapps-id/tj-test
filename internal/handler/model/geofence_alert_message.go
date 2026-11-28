@@ -1,6 +1,5 @@
 package model
 
-// GeofenceAlertMessage is the payload on queue geofence_alerts.
 type GeofenceAlertMessage struct {
 	VehicleID string                 `json:"vehicle_id" validate:"required,max=32"`
 	Event     string                 `json:"event" validate:"required,eq=geofence_entry"`

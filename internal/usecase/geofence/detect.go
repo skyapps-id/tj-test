@@ -65,7 +65,6 @@ func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocati
 	return nil
 }
 
-// transition returns the geofence entered and the one exited.
 func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocation) (entered *entity.Geofence, exitedID *int64, stale bool, err error) {
 	containing, err := u.geofenceRepo.FindContaining(ctx, location.Latitude, location.Longitude)
 	if err != nil {
@@ -112,7 +111,6 @@ func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocatio
 	return entered, exitedID, stale, nil
 }
 
-// pick stays in the current geofence while inside it, else takes the nearest.
 func pick(containing []entity.Geofence, state *entity.VehicleState) *entity.Geofence {
 	if state != nil && state.GeofenceID != nil {
 		for i := range containing {
@@ -134,7 +132,6 @@ func idOf(g *entity.Geofence) *int64 {
 	return &g.ID
 }
 
-// next keeps entered_at while in the same geofence.
 func next(prev *entity.VehicleState, location entity.VehicleLocation, geofenceID *int64) entity.VehicleState {
 	s := entity.VehicleState{VehicleID: location.VehicleID, LastTimestamp: location.Timestamp, GeofenceID: geofenceID}
 	switch {

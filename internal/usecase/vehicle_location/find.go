@@ -23,7 +23,6 @@ func (u *Usecase) GetLatest(ctx context.Context, vehicleID string) (*entity.Vehi
 	return location, nil
 }
 
-// GetHistory returns an empty list, not an error, when nothing matches.
 func (u *Usecase) GetHistory(ctx context.Context, vehicleID string, start, end int64) ([]entity.VehicleLocation, error) {
 	if start > end {
 		return nil, apperror.New(apperror.InvalidRequest, "start must not be after end")
