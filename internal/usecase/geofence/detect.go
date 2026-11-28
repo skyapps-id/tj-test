@@ -55,39 +55,32 @@ func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocati
 	return nil
 }
 
-// transition moves the vehicle to the nearest geofence containing the
-// location, or to none, and returns the geofence it entered and the ID of
-// the one it left.
+// transition returns the geofence entered and the one exited.
 func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocation) (entered *entity.Geofence, exitedID *int64, stale bool, err error) {
 	containing, err := u.geofenceRepo.FindContaining(ctx, location.Latitude, location.Longitude)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	var nearest *entity.Geofence
-	var nearestID *int64
-	if len(containing) > 0 {
-		nearest = &containing[0]
-		nearestID = &nearest.ID
-	}
 
 	err = u.txManager.WithTransaction(ctx, func(tx *gorm.DB) error {
 		repo := u.stateRepo.WithTx(tx)
 
-		// Pessimistic lock: other replicas handling this vehicle wait here.
+		// Other replicas wait here for this vehicle.
 		state, err := repo.FindAndLock(ctx, location.VehicleID)
 		if err != nil {
 			return err
 		}
 		if state == nil {
-			created, err := repo.Create(ctx, next(nil, location, nearestID))
+			target := pick(containing, nil)
+			created, err := repo.Create(ctx, next(nil, location, idOf(target)))
 			if err != nil {
 				return err
 			}
 			if created {
-				entered = nearest
+				entered = target
 				return nil
 			}
-			// Another replica inserted it first: lock its row like any other.
+			// Another replica inserted first.
 			if state, err = repo.FindAndLock(ctx, location.VehicleID); err != nil {
 				return err
 			}
@@ -97,10 +90,11 @@ func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocatio
 			return nil
 		}
 
-		if !sameID(state.GeofenceID, nearestID) {
-			exitedID, entered = state.GeofenceID, nearest
+		target := pick(containing, state)
+		if !sameID(state.GeofenceID, idOf(target)) {
+			exitedID, entered = state.GeofenceID, target
 		}
-		return repo.Update(ctx, next(state, location, nearestID))
+		return repo.Update(ctx, next(state, location, idOf(target)))
 	})
 	if err != nil {
 		return nil, nil, false, err
@@ -108,7 +102,29 @@ func (u *Usecase) transition(ctx context.Context, location entity.VehicleLocatio
 	return entered, exitedID, stale, nil
 }
 
-// next keeps entered_at while the vehicle stays in the same geofence.
+// pick stays in the current geofence while inside it, else takes the nearest.
+func pick(containing []entity.Geofence, state *entity.VehicleState) *entity.Geofence {
+	if state != nil && state.GeofenceID != nil {
+		for i := range containing {
+			if containing[i].ID == *state.GeofenceID {
+				return &containing[i]
+			}
+		}
+	}
+	if len(containing) > 0 {
+		return &containing[0]
+	}
+	return nil
+}
+
+func idOf(g *entity.Geofence) *int64 {
+	if g == nil {
+		return nil
+	}
+	return &g.ID
+}
+
+// next keeps entered_at while in the same geofence.
 func next(prev *entity.VehicleState, location entity.VehicleLocation, geofenceID *int64) entity.VehicleState {
 	s := entity.VehicleState{VehicleID: location.VehicleID, LastTimestamp: location.Timestamp, GeofenceID: geofenceID}
 	switch {

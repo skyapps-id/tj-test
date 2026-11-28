@@ -257,30 +257,94 @@ Validasi input geofence:
 | Body geofence tidak valid / `id` bukan angka | 400 | `{"error": "..."}` |
 | Error database | 500 | `{"error": "internal server error"}` |
 
-### 4.6 Cache geofence
+### 4.6 State kendaraan dan pessimistic lock
 
-**Masalah:** bus emulator mengirim lokasi tiap 2 detik per kendaraan. Kalau setiap pesan MQTT menjalankan `SELECT * FROM geofences`, beban query naik lurus dengan jumlah kendaraan (100 bus = 50 query/detik hanya untuk data yang jarang berubah).
+Geofence selalu dibaca dari PostgreSQL (`FindContaining`, Haversine di SQL, tanpa PostGIS) supaya semua replica melihat data yang sama. Posisi tiap kendaraan terhadap geofence disimpan di tabel `vehicle_states`:
 
-**Solusi:** geofence disimpan di memori proses `app`; jalur panas (pesan MQTT) tidak pernah menyentuh DB untuk geofence.
-
-| Aspek | Desain |
+| Kolom | Isi |
 | --- | --- |
-| Struktur | `map[int64]entity.Geofence` + snapshot slice untuk iterasi, dilindungi `sync.RWMutex` (banyak reader, writer jarang) |
-| Load awal | Saat start, `SELECT` semua geofence; `app` gagal start jika load awal gagal |
-| Pola tulis | **Write-through**: tulis ke DB dulu, jika sukses baru update cache. Jika DB gagal, cache tidak berubah |
-| Pola baca | Checker dan `GET /geofences` membaca snapshot dari cache (0 query DB) |
-| Refresh berkala | Reload penuh dari DB tiap `GEOFENCE_CACHE_REFRESH` (default `5m`) sebagai jaring pengaman jika DB diubah di luar API |
-| Hapus geofence | Hapus dari cache + hapus state entry kendaraan untuk geofence itu |
+| `vehicle_id` | PK |
+| `last_timestamp` | timestamp lokasi terakhir yang diproses |
+| `geofence_id` | geofence tempat kendaraan berada, `NULL` jika di luar |
+| `entered_at` | timestamp saat masuk ke `geofence_id`, tetap selama kendaraan di geofence yang sama |
 
-Kenapa in-memory, bukan Redis: jumlah geofence kecil (puluhan s.d. ratusan baris, beberapa KB), hanya ada satu instance `app` yang menulis dan membaca, dan Redis tetap butuh network hop per pesan serta menambah satu service lagi di Compose.
+Satu pesan lokasi diproses dalam satu transaksi. Baris kendaraan dikunci dengan `SELECT ... FOR UPDATE`, jadi replica lain yang memproses kendaraan yang sama menunggu sampai transaksi selesai.
 
-Jika nanti `app` dijalankan lebih dari satu instance, cache tiap instance bisa disinkronkan dengan PostgreSQL `LISTEN/NOTIFY` (trigger pada tabel `geofences`) atau Redis pub/sub. Ini di luar scope RFC ini.
+**Kendaraan sudah punya state** (2 query):
+
+```
+BEGIN
+  SELECT ... FROM vehicle_states WHERE vehicle_id = ? FOR UPDATE
+  -- timestamp < last_timestamp → pesan telat, dilewati
+  -- geofence_id lama != geofence terdekat → OUT lama, IN baru
+  UPDATE vehicle_states SET geofence_id, entered_at, last_timestamp
+COMMIT
+```
+
+**Kendaraan belum punya state** (pesan pertama, 2 query):
+
+```
+BEGIN
+  SELECT ... FOR UPDATE                     → kosong
+  INSERT ... ON CONFLICT DO NOTHING         → langsung berisi nilai akhir
+  -- jika di dalam geofence → IN
+COMMIT
+```
+
+**Dua replica melihat kendaraan baru bersamaan:**
+
+```
+Replica A                              Replica B
+SELECT FOR UPDATE → kosong             SELECT FOR UPDATE → kosong
+INSERT → berhasil (belum COMMIT)       INSERT → menunggu A (PK sama)
+COMMIT → IN                            INSERT batal (ON CONFLICT), 0 baris
+                                       SELECT FOR UPDATE → state milik A
+                                       sama → tidak ada event, UPDATE
+```
+
+Hasilnya satu IN per masuk, berapa pun jumlah replica. Ini diuji di `detect_integration_test.go` dan secara end-to-end dengan 2 server yang menerima pesan yang sama (5 bus × 342 pesan: jumlah IN sama persis dengan hitungan independen).
 
 ### 4.7 Deteksi geofence dan RabbitMQ
 
-- Jarak dihitung dengan rumus Haversine (radius bumi 6.371.000 m) terhadap setiap geofence di cache. Kendaraan dianggap masuk jika jarak ≤ `radius_meters` geofence tersebut.
-- Pengecekan O(jumlah geofence) per pesan; untuk ratusan geofence ini cuma mikrodetik. Jika sudah ribuan, tambahkan prefilter bounding box atau grid geohash.
-- **Deteksi entry, bukan "berada di dalam":** status terakhir disimpan di memori dengan key `(vehicle_id, geofence_id)`, dilindungi mutex. Event dikirim hanya saat transisi luar → dalam, supaya kendaraan yang diam di dalam radius tidak membanjiri queue tiap 2 detik.
+- Jarak dihitung dengan rumus Haversine (radius bumi 6.371.000 m). Kendaraan berada di sebuah geofence jika jarak ≤ `radius_meters`.
+- **Satu geofence per kendaraan.** Kendaraan tidak pernah IN di dua geofence sekaligus. Selama lokasi masih di dalam radius geofence sekarang, kendaraan tetap di geofence itu (hysteresis). Jika sudah keluar, atau belum di geofence mana pun, dipilih yang terdekat (`ORDER BY distance, id`; jika seri, id terkecil).
+- **Event hanya saat masuk:** `geofence_entry` dikirim saat geofence terdekat berubah ke geofence lain (luar → A, atau A → B). Kendaraan yang diam di dalam radius tidak mengirim event berulang. Keluar (OUT) hanya di-log.
+
+#### Geofence yang berdekatan
+
+Contoh: halte A dan B berjarak 75 m, radius masing-masing 50 m. Kedua lingkaran tumpang tindih sepanjang 25 m (50 + 50 − 75), dan titik tengahnya (37,5 m) ada di area itu.
+
+```
+posisi dari A:  -50m      0m      25m   37.5m   50m      75m      125m
+radius A:        (─────────●──────────────────)
+radius B:                          (───────────────────●──────────)
+                                   └─ overlap ─┘
+```
+
+Bus bergerak dari A ke B:
+
+| Posisi dari A | Jarak ke A | Jarak ke B | Di dalam radius | Status | Event |
+| --- | --- | --- | --- | --- | --- |
+| -60 m | 60 | 135 | – | – | – |
+| -40 m | 40 | 115 | A | A | **IN A** |
+| 0 m | 0 | 75 | A | A | – |
+| 30 m | 30 | 45 | A, B | A | – (masih di radius A) |
+| 40 m | 40 | 35 | A, B | A | – (B lebih dekat, tapi masih di radius A) |
+| 51 m | 51 | 24 | B | B | **OUT A + IN B** |
+| 60 m | 60 | 15 | B | B | – |
+| 130 m | 130 | 55 | – | – | OUT B |
+
+- Bus tetap di A sampai keluar dari radius A, baru pindah ke B. Saat itu bus sudah 24 m dari B, jadi IN B tetap terkirim di dalam radius 50 m.
+- OUT A dan IN B terjadi bersamaan, di pesan yang sama. Bus tidak sempat dianggap di luar.
+- Setiap halte mendapat tepat satu IN.
+- Jika bus diam di sekitar titik tengah dan GPS bergeser, statusnya tetap A karena bus masih di radius A. Tidak ada event bolak-balik.
+- Jika bus datang dari luar semua geofence langsung ke area tumpang tindih, dipilih yang terdekat.
+
+**Alternatif yang tidak dipakai:**
+
+- *Selalu ambil yang terdekat* (tanpa hysteresis): perpindahan terjadi tepat di titik tengah (37,5 m). Jika GPS goyang di sekitar titik itu, IN A dan IN B muncul bolak-balik.
+- *Per radius* (IN di setiap geofence yang memuat lokasi): bus bisa IN di A dan B sekaligus, sehingga display halte menjadi ambigu.
+
 - Topologi RabbitMQ (dideklarasikan idempoten saat start oleh server dan worker):
   - Exchange `fleet.events`, tipe `topic`, durable.
   - Queue `geofence_alerts`, durable, di-bind dengan routing key `geofence.entry`.

@@ -108,9 +108,10 @@ func TestEntryAndExit(t *testing.T) {
 		{outside, 0, 1},   // leaves halte
 		{outside, 0, 0},   // stays out
 		{inDepo, 2, 0},    // enters depo
-		{nearHalte, 1, 2}, // halte is nearer: leaves depo, enters halte
-		{nearHalte, 0, 0}, // stays at halte
-		{inDepo, 2, 1},    // leaves halte, back to depo
+		{nearHalte, 0, 0}, // still inside depo: stays, though halte is nearer
+		{outside, 0, 2},   // leaves depo
+		{nearHalte, 1, 0}, // from outside into both: the nearest, halte
+		{inDepo, 2, 1},    // leaves halte, now only in depo
 		{outside, 0, 2},
 	}
 	for i, s := range steps {
@@ -162,5 +163,44 @@ func TestDetectEntryReturnsLookupError(t *testing.T) {
 
 	if err := u.DetectEntry(context.Background(), entity.VehicleLocation{VehicleID: "B1"}); err == nil {
 		t.Fatal("want an error when the geofence lookup fails")
+	}
+}
+
+// Two overlapping geofences: the vehicle stays in A until it leaves A's
+// radius, so jitter around the midpoint raises no events.
+func TestOverlapStaysUntilLeavingRadius(t *testing.T) {
+	a := entity.Geofence{ID: 1, Name: "A"}
+	b := entity.Geofence{ID: 2, Name: "B"}
+	const (
+		onlyA     = 1.0
+		bothNearA = 2.0
+		bothNearB = 3.0
+		onlyB     = 4.0
+	)
+	geofences := &fakeGeofenceRepo{answer: map[float64][]entity.Geofence{
+		onlyA:     {a},
+		bothNearA: {a, b},
+		bothNearB: {b, a},
+		onlyB:     {b},
+	}}
+	u := NewUsecase(geofences, newFakeStateRepo(), &fakeTx{})
+
+	steps := []struct {
+		lat     float64
+		in, out int64
+	}{
+		{onlyA, 1, 0},
+		{bothNearA, 0, 0},
+		{bothNearB, 0, 0}, // B is nearer, still inside A: stays
+		{bothNearA, 0, 0}, // jitter back
+		{bothNearB, 0, 0},
+		{onlyB, 2, 1},     // left A's radius: moves to B
+		{bothNearA, 0, 0}, // back into A's radius, still inside B: stays
+	}
+	for i, s := range steps {
+		in, out, _ := move(t, u, "B1", s.lat, int64(i+1))
+		if in != s.in || out != s.out {
+			t.Fatalf("step %d: entered %d exited %d, want %d and %d", i, in, out, s.in, s.out)
+		}
 	}
 }
