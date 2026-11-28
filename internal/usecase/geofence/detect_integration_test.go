@@ -47,7 +47,7 @@ func integrationDB(t *testing.T) *gorm.DB {
 // replica builds a usecase the way the container does: one per service
 // replica, sharing only the database.
 func replica(db *gorm.DB) *Usecase {
-	return NewUsecase(geofence.NewRepository(db), vehicle_geofence_state.NewRepository(db), usecase.NewTransactionManager(db))
+	return NewUsecase(geofence.NewRepository(db), vehicle_geofence_state.NewRepository(db), usecase.NewTransactionManager(db), &fakePublisher{})
 }
 
 // testGeofence creates a geofence far from the seed data and a vehicle ID,

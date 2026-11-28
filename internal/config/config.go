@@ -34,6 +34,16 @@ type Config struct {
 		LocationTopic string
 	}
 
+	RabbitMQ struct {
+		URL             string `log:"sensitive"`
+		Exchange        string
+		GeofenceQueue   string
+		GeofenceRouting string
+		// Prefetch and Concurrency apply to the worker's consumer.
+		Prefetch    int
+		Concurrency int
+	}
+
 	// BusEmulator configures cmd/bus_emulator.
 	BusEmulator struct {
 		VehicleIDs []string
@@ -64,6 +74,13 @@ func Load() *Config {
 	cfg.MQTT.Broker = getEnv("MQTT_BROKER", "tcp://localhost:1883")
 	cfg.MQTT.ClientID = getEnv("MQTT_CLIENT_ID", "fleet-server")
 	cfg.MQTT.LocationTopic = getEnv("MQTT_LOCATION_TOPIC", "/fleet/vehicle/+/location")
+
+	cfg.RabbitMQ.URL = getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+	cfg.RabbitMQ.Exchange = getEnv("RABBITMQ_EXCHANGE", "fleet.events")
+	cfg.RabbitMQ.GeofenceQueue = getEnv("RABBITMQ_GEOFENCE_QUEUE", "geofence_alerts")
+	cfg.RabbitMQ.GeofenceRouting = getEnv("RABBITMQ_GEOFENCE_ROUTING_KEY", "geofence.entry")
+	cfg.RabbitMQ.Prefetch = getEnvInt("RABBITMQ_PREFETCH", 10)
+	cfg.RabbitMQ.Concurrency = getEnvInt("RABBITMQ_CONCURRENCY", 1)
 
 	cfg.BusEmulator.VehicleIDs = getEnvSlice("VEHICLE_IDS", []string{"B1234XYZ"})
 	cfg.BusEmulator.Interval = getEnvDuration("PUBLISH_INTERVAL", 2*time.Second)

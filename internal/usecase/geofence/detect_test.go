@@ -50,6 +50,16 @@ func (r *fakeStateRepo) Update(_ context.Context, s entity.VehicleState) error {
 	return nil
 }
 
+type fakePublisher struct {
+	events []entity.GeofenceEvent
+	err    error
+}
+
+func (p *fakePublisher) PublishEntry(_ context.Context, e entity.GeofenceEvent) error {
+	p.events = append(p.events, e)
+	return p.err
+}
+
 type fakeTx struct{ mu sync.Mutex }
 
 func (f *fakeTx) WithTransaction(_ context.Context, fn func(tx *gorm.DB) error) error {
@@ -76,7 +86,7 @@ func newTestUsecase() (*Usecase, *fakeGeofenceRepo) {
 		nearHalte: {halte, depo},
 		inDepo:    {depo},
 	}}
-	return NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}), geofences
+	return NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}, &fakePublisher{}), geofences
 }
 
 // move returns the IDs entered and exited, 0 for none.
@@ -183,7 +193,7 @@ func TestOverlapStaysUntilLeavingRadius(t *testing.T) {
 		bothNearB: {b, a},
 		onlyB:     {b},
 	}}
-	u := NewUsecase(geofences, newFakeStateRepo(), &fakeTx{})
+	u := NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}, &fakePublisher{})
 
 	steps := []struct {
 		lat     float64
@@ -202,5 +212,34 @@ func TestOverlapStaysUntilLeavingRadius(t *testing.T) {
 		if in != s.in || out != s.out {
 			t.Fatalf("step %d: entered %d exited %d, want %d and %d", i, in, out, s.in, s.out)
 		}
+	}
+}
+
+func TestDetectEntryPublishesOnlyEntries(t *testing.T) {
+	pub := &fakePublisher{}
+	geofences := &fakeGeofenceRepo{answer: map[float64][]entity.Geofence{inHalte: {halte}}}
+	u := NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}, pub)
+	ctx := context.Background()
+
+	for i, lat := range []float64{outside, inHalte, inHalte, outside} {
+		loc := entity.VehicleLocation{VehicleID: "B1", Latitude: lat, Longitude: 106.8, Timestamp: int64(100 + i)}
+		if err := u.DetectEntry(ctx, loc); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := entity.GeofenceEvent{VehicleID: "B1", Event: "geofence_entry", Latitude: inHalte, Longitude: 106.8, Timestamp: 101}
+	if len(pub.events) != 1 || pub.events[0] != want {
+		t.Fatalf("published %+v, want only %+v", pub.events, want)
+	}
+}
+
+func TestDetectEntryReturnsPublishError(t *testing.T) {
+	pub := &fakePublisher{err: errors.New("broker down")}
+	geofences := &fakeGeofenceRepo{answer: map[float64][]entity.Geofence{inHalte: {halte}}}
+	u := NewUsecase(geofences, newFakeStateRepo(), &fakeTx{}, pub)
+
+	if err := u.DetectEntry(context.Background(), entity.VehicleLocation{VehicleID: "B1", Latitude: inHalte, Timestamp: 1}); err == nil {
+		t.Fatal("want an error when publishing fails")
 	}
 }

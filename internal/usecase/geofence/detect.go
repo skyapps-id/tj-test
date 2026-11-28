@@ -39,7 +39,6 @@ func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocati
 			"geofence_id", *exitedID,
 		)
 	}
-	// TODO: publish to RabbitMQ.
 	if entered != nil {
 		logger.InfoCtx(ctx, "geofence event",
 			"vehicle_id", location.VehicleID,
@@ -51,6 +50,17 @@ func (u *Usecase) DetectEntry(ctx context.Context, location entity.VehicleLocati
 			"geofence_id", entered.ID,
 			"geofence_name", entered.Name,
 		)
+		event := entity.GeofenceEvent{
+			VehicleID: location.VehicleID,
+			Event:     eventGeofenceEntry,
+			Latitude:  location.Latitude,
+			Longitude: location.Longitude,
+			Timestamp: location.Timestamp,
+		}
+		if err := u.publisher.PublishEntry(ctx, event); err != nil {
+			logger.ErrorCtx(ctx, "failed to publish geofence event", "vehicle_id", location.VehicleID, "error", err)
+			return apperror.New(apperror.InternalError, "failed to publish geofence event")
+		}
 	}
 	return nil
 }

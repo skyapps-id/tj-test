@@ -3,9 +3,10 @@ BUILD_DIR := bin
 MAIN := ./cmd/rest/
 MIGRATE_MAIN := ./cmd/migrate/
 EMULATOR_MAIN := ./cmd/bus_emulator/
+WORKER_MAIN := ./cmd/worker/
 SWAG_FLAGS := -g internal/router/fiber.go -o docs --parseInternal
 
-.PHONY: build run dev clean tidy test lint migrate-up migrate-down swag emulator
+.PHONY: build run dev clean tidy test lint migrate-up migrate-down swag emulator worker
 
 build:
 	go build -o $(BUILD_DIR)/$(APP_NAME) $(MAIN)
@@ -41,3 +42,7 @@ emulator:
 # Regenerates docs/ (swagger.json is what Postman imports).
 swag:
 	swag init $(SWAG_FLAGS)
+
+# Consumes geofence_alerts and logs each alert.
+worker:
+	go run $(WORKER_MAIN)
